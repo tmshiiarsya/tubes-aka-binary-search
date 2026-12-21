@@ -6,10 +6,13 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 )
 
+// penambahan algorithm buat biar bisa milih mau gunain iteratif atau rekursif
 type SearchResponse struct {
+	Algorithm  string      `json:"algorithm"`
 	Found      bool        `json:"found"`
 	Index      int         `json:"index"`
 	Country    CountryData `json:"country"`
@@ -18,11 +21,26 @@ type SearchResponse struct {
 	Years      []string    `json:"years"`
 }
 
+// penambahan algorithm buat biar bisa milih mau gunain iteratif atau rekursif
 type BenchmarkRow struct {
 	N          int     `json:"n"`
 	Scenario   string  `json:"scenario"`
+	Algorithm  string  `json:"algorithm"`
 	IterTimeNs float64 `json:"iterTimeNs"`
 	RecTimeNs  float64 `json:"recTimeNs"`
+}
+
+func parseAlgorithm(raw string) (string, bool) {
+	algo := strings.ToLower(strings.TrimSpace(raw))
+	if algo == "" {
+		return "both", true // default jika tidak diisi
+	}
+	switch algo {
+	case "iterative", "recursive", "both":
+		return algo, true
+	default:
+		return "", false
+	}
 }
 
 func main() {
@@ -33,38 +51,65 @@ func main() {
 
 	// 1. Halaman Utama Website (mengirim file index.html ke browser)
 	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/" && r.URL.Path != "/index.html" {
+			http.NotFound(w, r)
+			return
+		}
 		http.ServeFile(w, r, "index.html")
 	})
 
 	// 2. Jalur Pencarian 1 Negara (dipanggil saat user klik tombol Cari di web)
 	http.HandleFunc("/api/search", func(w http.ResponseWriter, r *http.Request) {
 		target := r.URL.Query().Get("target")
+		algo, ok := parseAlgorithm(r.URL.Query().Get("algo"))
+		if !ok {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadRequest)
+			json.NewEncoder(w).Encode(map[string]string{
+				"error": "Parameter algo tidak valid. Gunakan: iterative, recursive, atau both",
+			})
+			return
+		}
+
 		const repeat = 10000 // Diulang 10.000x agar rata-rata waktunya akurat
+		idx := -1
+		idxRec := -1
+		idxIter := -1
+		var avgRec, avgIter float64
 
-		var idxRec, idxIter int
-
-		startRec := time.Now()
-		for i := 0; i < repeat; i++ {
-			idxRec = BinarySearchRecursive(baseData, target, 0, len(baseData)-1)
+		if algo == "recursive" || algo == "both" {
+			startRec := time.Now()
+			for i := 0; i < repeat; i++ {
+				idxRec = BinarySearchRecursive(baseData, target, 0, len(baseData)-1)
+			}
+			avgRec = float64(time.Since(startRec).Nanoseconds()) / float64(repeat)
+			idx = idxRec
 		}
-		avgRec := float64(time.Since(startRec).Nanoseconds()) / float64(repeat)
 
-		startIter := time.Now()
-		for i := 0; i < repeat; i++ {
-			idxIter = BinarySearchIterative(baseData, target)
+		if algo == "iterative" || algo == "both" {
+			startIter := time.Now()
+			for i := 0; i < repeat; i++ {
+				idxIter = BinarySearchIterative(baseData, target)
+			}
+			avgIter = float64(time.Since(startIter).Nanoseconds()) / float64(repeat)
+			idx = idxIter
 		}
-		avgIter := float64(time.Since(startIter).Nanoseconds()) / float64(repeat)
 
-		_ = idxIter
+		// Cek konsistensi jika keduanya dijalankan
+		if algo == "both" && idxIter != idxRec {
+			log.Printf("Peringatan: hasil iteratif (%d) != rekursif (%d) untuk target %q", idxIter, idxRec, target)
+		}
+
 		resp := SearchResponse{
-			Found:      idxRec != -1,
-			Index:      idxRec,
+			Algorithm:  algo,
+			Found:      idx != -1,
+			Index:      idx,
 			RecTimeNs:  avgRec,
 			IterTimeNs: avgIter,
 			Years:      Years,
 		}
-		if idxRec != -1 {
-			resp.Country = baseData[idxRec]
+		if idx != -1 {
+			resp.Country = baseData[idx]
 		}
 
 		w.Header().Set("Content-Type", "application/json")
@@ -75,6 +120,15 @@ func main() {
 	http.HandleFunc("/api/benchmark", func(w http.ResponseWriter, r *http.Request) {
 		scenario := r.URL.Query().Get("scenario") // "best" atau "worst"
 		customN, _ := strconv.Atoi(r.URL.Query().Get("customN"))
+		algo, ok := parseAlgorithm(r.URL.Query().Get("algo"))
+		if !ok {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadRequest)
+			json.NewEncoder(w).Encode(map[string]string{
+				"error": "Parameter algo tidak valid. Gunakan: iterative, recursive, atau both",
+			})
+			return
+		}
 
 		sizes := []int{10, 50, 100, 265, 1000, 5000, 10000, 50000}
 		if customN > 0 {
@@ -97,21 +151,28 @@ func main() {
 				label = "Worst-Case O(log n)"
 			}
 
-			startIter := time.Now()
-			for i := 0; i < repeat; i++ {
-				BinarySearchIterative(testData, target)
-			}
-			avgIter := float64(time.Since(startIter).Nanoseconds()) / float64(repeat)
+			var avgIter, avgRec float64
 
-			startRec := time.Now()
-			for i := 0; i < repeat; i++ {
-				BinarySearchRecursive(testData, target, 0, len(testData)-1)
+			if algo == "iterative" || algo == "both" {
+				startIter := time.Now()
+				for i := 0; i < repeat; i++ {
+					BinarySearchIterative(testData, target)
+				}
+				avgIter = float64(time.Since(startIter).Nanoseconds()) / float64(repeat)
 			}
-			avgRec := float64(time.Since(startRec).Nanoseconds()) / float64(repeat)
+
+			if algo == "recursive" || algo == "both" {
+				startRec := time.Now()
+				for i := 0; i < repeat; i++ {
+					BinarySearchRecursive(testData, target, 0, len(testData)-1)
+				}
+				avgRec = float64(time.Since(startRec).Nanoseconds()) / float64(repeat)
+			}
 
 			results = append(results, BenchmarkRow{
 				N:          n,
 				Scenario:   label,
+				Algorithm:  algo,
 				IterTimeNs: avgIter,
 				RecTimeNs:  avgRec,
 			})
@@ -120,7 +181,6 @@ func main() {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(results)
 	})
-
 	fmt.Println("Server berjalan! Buka browser dan akses: http://localhost:8080")
 	log.Fatal(http.ListenAndServe(":8080", nil))
 }

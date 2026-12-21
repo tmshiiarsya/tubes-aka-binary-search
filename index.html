@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8" />
+  <title>Prototipe Binary Search (Iteratif vs Rekursif)</title>
+  <!-- Library Chart.js untuk menggambar grafik -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 900px;
+      margin: 24px auto;
+      padding: 0 16px;
+    }
+
+    section {
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 20px;
+    }
+
+    input,
+    select,
+    button {
+      padding: 6px 10px;
+      margin: 4px 4px 4px 0;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+    }
+
+    th,
+    td {
+      border: 1px solid #ccc;
+      padding: 6px 8px;
+      text-align: left;
+    }
+
+    th {
+      background: #f2f2f2;
+    }
+
+    .error {
+      color: red;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>Prototipe Tugas Besar AKA — Binary Search</h1>
+
+  <!-- ==================== BAGIAN 1: PENCARIAN ==================== -->
+  <section>
+    <h2>1. Cari Negara (/api/search)</h2>
+
+    <input type="text" id="input-negara" placeholder="Contoh: Indonesia" />
+
+    <select id="pilih-algo-cari">
+      <option value="both">Keduanya (Iteratif & Rekursif)</option>
+      <option value="iterative">Iteratif saja</option>
+      <option value="recursive">Rekursif saja</option>
+    </select>
+
+    <button onclick="cariNegara()">Cari</button>
+
+    <!-- Tempat menampilkan hasil pencarian -->
+    <div id="hasil-cari" style="margin-top: 12px;"></div>
+  </section>
+
+  <!-- ==================== BAGIAN 2: BENCHMARK ==================== -->
+  <section>
+    <h2>2. Benchmark & Grafik (/api/benchmark)</h2>
+
+    <select id="pilih-algo-bench">
+      <option value="both">Keduanya (Iteratif vs Rekursif)</option>
+      <option value="iterative">Iteratif saja</option>
+      <option value="recursive">Rekursif saja</option>
+    </select>
+
+    <select id="pilih-skenario">
+      <option value="worst">Worst-Case O(log n)</option>
+      <option value="best">Best-Case O(1)</option>
+    </select>
+
+    <input type="number" id="input-custom-n" placeholder="Ukuran n kustom (opsional)" min="1" max="100000" />
+
+    <button onclick="jalankanBenchmark()">Jalankan Benchmark</button>
+
+    <!-- Status loading / error -->
+    <p id="status-bench"></p>
+
+    <!-- Grafik running time -->
+    <canvas id="grafik-benchmark" height="110"></canvas>
+
+    <!-- Tabel perbandingan running time -->
+    <table>
+      <thead>
+        <tr>
+          <th>Ukuran Input (n)</th>
+          <th>Skenario</th>
+          <th>Langkah</th>
+          <th>Iteratif (ns)</th>
+          <th>Rekursif (ns)</th>
+        </tr>
+      </thead>
+      <tbody id="tabel-bench"></tbody>
+    </table>
+  </section>
+
+  <!-- ==================== JAVASCRIPT (PENGHUBUNG KE GO) ==================== -->
+  <script>
+    let chart = null; // Menyimpan grafik agar bisa di-reset saat benchmark ulang
+
+    // FUNGSI 1: Panggil /api/search lalu tampilkan hasilnya
+    async function cariNegara() {
+      const target = document.getElementById("input-negara").value.trim();
+      const algo = document.getElementById("pilih-algo-cari").value;
+      const box = document.getElementById("hasil-cari");
+
+      if (target === "") {
+        box.innerHTML = '<p class="error">Nama negara tidak boleh kosong.</p>';
+        return;
+      }
+
+      box.innerHTML = "Mencari...";
+
+      // Kirim request ke server Go
+      const url = `/api/search?target=${encodeURIComponent(target)}&algo=${algo}`;
+      const res = await fetch(url);
+      const data = await res.json();
+
+      if (!res.ok) {
+        box.innerHTML = `<p class="error">${data.error}</p>`;
+        return;
+      }
+
+      if (!data.found) {
+        box.innerHTML = `<p>Negara <b>${target}</b> tidak ditemukan.</p>`;
+        return;
+      }
+
+      // Tampilkan hasil jika ditemukan
+      box.innerHTML = `
+        <p><b>Ditemukan:</b> ${data.country.name} (${data.country.code}) — Indeks ke-${data.index}</p>
+        <p><b>Algoritma:</b> ${data.algorithm}</p>
+        <p><b>Waktu Iteratif:</b> ${data.iterTimeNs.toFixed(2)} ns | <b>Waktu Rekursif:</b> ${data.recTimeNs.toFixed(2)} ns</p>
+        <p><b>Populasi 2024:</b> ${data.country.populations["2024"].toLocaleString("id-ID")}</p>
+      `;
+    }
+
+    // FUNGSI 2: Panggil /api/benchmark lalu isi tabel & gambar grafik
+    async function jalankanBenchmark() {
+      const algo = document.getElementById("pilih-algo-bench").value;
+      const scenario = document.getElementById("pilih-skenario").value;
+      const customN = document.getElementById("input-custom-n").value.trim();
+      const status = document.getElementById("status-bench");
+      const tbody = document.getElementById("tabel-bench");
+
+      status.className = "";
+      status.textContent = "Sedang menjalankan benchmark...";
+
+      // Susun URL request ke server Go
+      let url = `/api/benchmark?scenario=${scenario}&algo=${algo}`;
+      if (customN !== "") {
+        url += `&customN=${customN}`;
+      }
+
+      const res = await fetch(url);
+      const rows = await res.json();
+
+      if (!res.ok) {
+        status.className = "error";
+        status.textContent = rows.error;
+        return;
+      }
+
+      status.textContent = `Selesai! Menampilkan ${rows.length} ukuran input.`;
+
+      // 1. Isi tabel baris demi baris
+      tbody.innerHTML = "";
+      for (const row of rows) {
+        tbody.innerHTML += `
+          <tr>
+            <td>${row.n}</td>
+            <td>${row.scenario}</td>
+            <td>${row.steps ?? "-"}</td>
+            <td>${row.iterTimeNs.toFixed(2)}</td>
+            <td>${row.recTimeNs.toFixed(2)}</td>
+          </tr>
+        `;
+      }
+
+      // 2. Gambar grafik dengan Chart.js
+      gambarGrafik(rows, algo);
+    }
+
+    // FUNGSI 3: Gambar grafik garis (sumbu X = n, sumbu Y = waktu dalam ns)
+    function gambarGrafik(rows, algo) {
+      const ctx = document.getElementById("grafik-benchmark").getContext("2d");
+
+      // Hapus grafik lama sebelum menggambar grafik baru
+      if (chart) chart.destroy();
+
+      const datasets = [];
+      if (algo === "iterative" || algo === "both") {
+        datasets.push({
+          label: "Iteratif (ns)",
+          data: rows.map(r => r.iterTimeNs),
+          borderColor: "blue",
+          fill: false
+        });
+      }
+      if (algo === "recursive" || algo === "both") {
+        datasets.push({
+          label: "Rekursif (ns)",
+          data: rows.map(r => r.recTimeNs),
+          borderColor: "red",
+          fill: false
+        });
+      }
+
+      chart = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels: rows.map(r => r.n), // Sumbu X: ukuran input n
+          datasets: datasets          // Sumbu Y: waktu running time
+        }
+      });
+    }
+  </script>
+</body>
+
+</html>
