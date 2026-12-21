@@ -1,5 +1,6 @@
 package main
 
+// tambah embed ca buat configurasi vercel
 import (
 	_ "embed"
 	"encoding/json"
@@ -11,7 +12,9 @@ import (
 	"strings"
 	"time"
 )
+
 // untuk configurasi vercelnya ca biar bisa live aja
+//
 //go:embed index.html
 var embeddedIndexHTML []byte
 
