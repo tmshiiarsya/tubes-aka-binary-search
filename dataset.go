@@ -1,8 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"encoding/csv"
 	"fmt"
+	"io"
 	"os"
 	"sort"
 	"strconv"
@@ -28,7 +30,16 @@ func LoadDataset(filepath string) ([]CountryData, error) {
 	}
 	defer file.Close()
 
-	rows, err := csv.NewReader(file).ReadAll()
+	return parseDataset(file)
+}
+
+// LoadDatasetFromBytes : membaca CSV dari memori (dipakai untuk go:embed saat deploy di Vercel)
+func LoadDatasetFromBytes(raw []byte) ([]CountryData, error) {
+	return parseDataset(bytes.NewReader(raw))
+}
+
+func parseDataset(r io.Reader) ([]CountryData, error) {
+	rows, err := csv.NewReader(r).ReadAll()
 	if err != nil {
 		return nil, err
 	}

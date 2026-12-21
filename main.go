@@ -1,6 +1,7 @@
 package main
 
 import (
+	_ "embed"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -10,6 +11,12 @@ import (
 	"strings"
 	"time"
 )
+// untuk configurasi vercelnya ca biar bisa live aja
+//go:embed index.html
+var embeddedIndexHTML []byte
+
+//go:embed world_population_clean.csv
+var embeddedCSV []byte
 
 // penambahan algorithm buat biar bisa milih mau gunain iteratif atau rekursif
 type SearchResponse struct {
@@ -45,7 +52,7 @@ func parseAlgorithm(raw string) (string, bool) {
 }
 
 func main() {
-	baseData, err := LoadDataset("world_population_clean.csv")
+	baseData, err := LoadDatasetFromBytes(embeddedCSV)
 	if err != nil {
 		log.Fatal("Gagal membaca dataset:", err)
 	}
@@ -56,7 +63,14 @@ func main() {
 			http.NotFound(w, r)
 			return
 		}
-		http.ServeFile(w, r, "index.html")
+		// Saat jalan di lokal pakai file langsung agar perubahan HTML langsung terlihat;
+		// saat di Vercel pakai versi yang sudah di-embed di binary Go.
+		if _, err := os.Stat("index.html"); err == nil {
+			http.ServeFile(w, r, "index.html")
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Write(embeddedIndexHTML)
 	})
 
 	// 2. Jalur Pencarian 1 Negara (dipanggil saat user klik tombol Cari di web)
