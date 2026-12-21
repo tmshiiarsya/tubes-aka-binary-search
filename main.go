@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -181,6 +182,11 @@ func main() {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(results)
 	})
-	fmt.Println("Server berjalan! Buka browser dan akses: http://localhost:8080")
-	log.Fatal(http.ListenAndServe(":8080", nil))
+	// server configurasi buat cloudflare jadi jangan di apapain oke!!
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8080"
+	}
+	fmt.Println("Server berjalan! Buka browser dan akses: http://localhost:" + port)
+	log.Fatal(http.ListenAndServe(":"+port, nil))
 }
