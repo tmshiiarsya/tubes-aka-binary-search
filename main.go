@@ -1,28 +1,44 @@
 package main
 
 import (
-	"encoding/json"
+	"bufio"
 	"fmt"
 	"log"
-	"net/http"
+	"os"
 	"strconv"
 	"time"
 )
 
-type SearchResponse struct {
-	Found      bool        `json:"found"`
-	Index      int         `json:"index"`
-	Country    CountryData `json:"country"`
-	RecTimeNs  float64     `json:"recTimeNs"`
-	IterTimeNs float64     `json:"iterTimeNs"`
-	Years      []string    `json:"years"`
+type BenchmarkRow struct {
+	N          int
+	Scenario   string
+	Algorithm  string
+	IterTimeNs float64
+	RecTimeNs  float64
 }
 
-type BenchmarkRow struct {
-	N          int     `json:"n"`
-	Scenario   string  `json:"scenario"`
-	IterTimeNs float64 `json:"iterTimeNs"`
-	RecTimeNs  float64 `json:"recTimeNs"`
+func bacaBaris(scanner *bufio.Scanner) string {
+	if !scanner.Scan() {
+		return ""
+	}
+	return trimSpaceManual(scanner.Text())
+}
+
+func pilihAlgoritma(scanner *bufio.Scanner) string {
+	fmt.Println("Pilih Algoritma:")
+	fmt.Println("1. Iteratif")
+	fmt.Println("2. Rekursif")
+	fmt.Println("3. Keduanya")
+	fmt.Print("Pilihan (1/2/3): ")
+
+	switch bacaBaris(scanner) {
+	case "1":
+		return "iterative"
+	case "2":
+		return "recursive"
+	default:
+		return "both"
+	}
 }
 
 func main() {
@@ -31,96 +47,139 @@ func main() {
 		log.Fatal("Gagal membaca dataset:", err)
 	}
 
-	// 1. Halaman Utama Website (mengirim file index.html ke browser)
-	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		http.ServeFile(w, r, "index.html")
-	})
+	scanner := bufio.NewScanner(os.Stdin)
+	const repeat = 10000 // Diulang 10.000x agar rata-rata waktunya akurat
 
-	// 2. Jalur Pencarian 1 Negara (dipanggil saat user klik tombol Cari di web)
-	http.HandleFunc("/api/search", func(w http.ResponseWriter, r *http.Request) {
-		target := r.URL.Query().Get("target")
-		const repeat = 10000 // Diulang 10.000x agar rata-rata waktunya akurat
+	fmt.Println("=== Binary Search Populasi Dunia (CMD) ===")
+	fmt.Printf("Dataset dimuat: %d data\n", len(baseData))
 
-		var idxRec, idxIter int
+	for {
+		fmt.Println("\nMenu:")
+		fmt.Println("1. Cari 1 Negara")
+		fmt.Println("2. Benchmark Multi-Ukuran n")
+		fmt.Println("3. Keluar")
+		fmt.Print("Pilih menu (1/2/3): ")
 
-		startRec := time.Now()
-		for i := 0; i < repeat; i++ {
-			idxRec = BinarySearchRecursive(baseData, target, 0, len(baseData)-1)
-		}
-		avgRec := float64(time.Since(startRec).Nanoseconds()) / float64(repeat)
+		menu := bacaBaris(scanner)
 
-		startIter := time.Now()
-		for i := 0; i < repeat; i++ {
-			idxIter = BinarySearchIterative(baseData, target)
-		}
-		avgIter := float64(time.Since(startIter).Nanoseconds()) / float64(repeat)
+		// 1. Pencarian 1 Negara
+		if menu == "1" {
+			fmt.Print("\nMasukkan nama negara: ")
+			target := bacaBaris(scanner)
+			algo := pilihAlgoritma(scanner)
 
-		_ = idxIter
-		resp := SearchResponse{
-			Found:      idxRec != -1,
-			Index:      idxRec,
-			RecTimeNs:  avgRec,
-			IterTimeNs: avgIter,
-			Years:      Years,
-		}
-		if idxRec != -1 {
-			resp.Country = baseData[idxRec]
-		}
+			idx := -1
+			var avgIter, avgRec float64
 
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(resp)
-	})
+			if algo == "recursive" || algo == "both" {
+				var idxRec int
+				startRec := time.Now()
+				for i := 0; i < repeat; i++ {
+					idxRec = BinarySearchRecursive(baseData, target, 0, len(baseData)-1)
+				}
+				avgRec = float64(time.Since(startRec).Nanoseconds()) / float64(repeat)
+				idx = idxRec
+			}
 
-	// 3. Jalur Benchmark Multi-Ukuran n (dipanggil saat user klik tombol Grafik)
-	http.HandleFunc("/api/benchmark", func(w http.ResponseWriter, r *http.Request) {
-		scenario := r.URL.Query().Get("scenario") // "best" atau "worst"
-		customN, _ := strconv.Atoi(r.URL.Query().Get("customN"))
+			if algo == "iterative" || algo == "both" {
+				var idxIter int
+				startIter := time.Now()
+				for i := 0; i < repeat; i++ {
+					idxIter = BinarySearchIterative(baseData, target)
+				}
+				avgIter = float64(time.Since(startIter).Nanoseconds()) / float64(repeat)
+				idx = idxIter
+			}
 
-		sizes := []int{10, 50, 100, 265, 1000, 5000, 10000, 50000}
-		if customN > 0 {
-			sizes = append(sizes, customN)
-		}
+			fmt.Println("\nHasil Pencarian:")
+			fmt.Println("Algoritma :", algo)
+			if algo == "iterative" || algo == "both" {
+				fmt.Printf("Iteratif  : %.2f ns\n", avgIter)
+			}
+			if algo == "recursive" || algo == "both" {
+				fmt.Printf("Rekursif  : %.2f ns\n", avgRec)
+			}
 
-		const repeat = 10000
-		var results []BenchmarkRow
-
-		for _, n := range sizes {
-			testData := GenerateInputSize(baseData, n)
-			var target, label string
-
-			if scenario == "best" {
-				mid := (len(testData) - 1) / 2
-				target = testData[mid].Name
-				label = "Best-Case O(1)"
+			if idx == -1 {
+				fmt.Println("Status    : Tidak ditemukan")
 			} else {
-				target = "ZZZ_Tidak_Ditemukan"
-				label = "Worst-Case O(log n)"
+				c := baseData[idx]
+				fmt.Printf("Status    : Ditemukan di indeks %d (%s - %s)\n", idx, c.Name, c.Code)
+				for _, thn := range Years {
+					fmt.Printf("  %s : %d\n", thn, c.Populations[thn])
+				}
 			}
 
-			startIter := time.Now()
-			for i := 0; i < repeat; i++ {
-				BinarySearchIterative(testData, target)
-			}
-			avgIter := float64(time.Since(startIter).Nanoseconds()) / float64(repeat)
+		// 2. Benchmark Multi-Ukuran n
+		} else if menu == "2" {
+			fmt.Println()
+			algo := pilihAlgoritma(scanner)
 
-			startRec := time.Now()
-			for i := 0; i < repeat; i++ {
-				BinarySearchRecursive(testData, target, 0, len(testData)-1)
-			}
-			avgRec := float64(time.Since(startRec).Nanoseconds()) / float64(repeat)
+			fmt.Print("Pilih skenario (best / worst): ")
+			scenario := toLowerManual(bacaBaris(scanner))
 
-			results = append(results, BenchmarkRow{
-				N:          n,
-				Scenario:   label,
-				IterTimeNs: avgIter,
-				RecTimeNs:  avgRec,
-			})
+			fmt.Print("Input customN (angka > 0, Enter jika tidak): ")
+			customN, _ := strconv.Atoi(bacaBaris(scanner))
+
+			sizes := []int{10, 50, 100, 265, 1000, 5000, 10000, 50000}
+			if customN > 0 {
+				sizes = append(sizes, customN)
+			}
+
+			var results []BenchmarkRow
+			for _, n := range sizes {
+				testData := GenerateInputSize(baseData, n)
+				var target, label string
+
+				if scenario == "best" {
+					mid := (len(testData) - 1) / 2
+					target = testData[mid].Name
+					label = "Best-Case O(1)"
+				} else {
+					target = "ZZZ_Tidak_Ditemukan"
+					label = "Worst-Case O(log n)"
+				}
+
+				var avgIter, avgRec float64
+
+				if algo == "iterative" || algo == "both" {
+					startIter := time.Now()
+					for i := 0; i < repeat; i++ {
+						BinarySearchIterative(testData, target)
+					}
+					avgIter = float64(time.Since(startIter).Nanoseconds()) / float64(repeat)
+				}
+
+				if algo == "recursive" || algo == "both" {
+					startRec := time.Now()
+					for i := 0; i < repeat; i++ {
+						BinarySearchRecursive(testData, target, 0, len(testData)-1)
+					}
+					avgRec = float64(time.Since(startRec).Nanoseconds()) / float64(repeat)
+				}
+
+				results = append(results, BenchmarkRow{
+					N:          n,
+					Scenario:   label,
+					Algorithm:  algo,
+					IterTimeNs: avgIter,
+					RecTimeNs:  avgRec,
+				})
+			}
+
+			fmt.Println("\nTabel Perbandingan Running Time:")
+			fmt.Printf("%-10s | %-20s | %-14s | %-14s\n", "Input (n)", "Skenario", "Iteratif (ns)", "Rekursif (ns)")
+			fmt.Println("-----------+----------------------+----------------+---------------")
+			for _, r := range results {
+				fmt.Printf("%-10d | %-20s | %-14.2f | %-14.2f\n", r.N, r.Scenario, r.IterTimeNs, r.RecTimeNs)
+			}
+
+		// 3. Keluar
+		} else if menu == "3" {
+			fmt.Println("Program selesai.")
+			break
+		} else {
+			fmt.Println("Pilihan tidak valid.")
 		}
-
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(results)
-	})
-
-	fmt.Println("Server berjalan! Buka browser dan akses: http://localhost:8080")
-	log.Fatal(http.ListenAndServe(":8080", nil))
+	}
 }

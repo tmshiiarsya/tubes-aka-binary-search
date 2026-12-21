@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Visualisasi Binary Search (Iteratif vs Rekursif)</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 860px;
+      margin: 24px auto;
+      padding: 0 16px;
+      color: #222;
+      background: #fff;
+    }
+
+    h1 { font-size: 20px; margin-bottom: 4px; }
+    h2 { font-size: 16px; margin-top: 20px; margin-bottom: 8px; }
+    p  { font-size: 14px; color: #555; margin-top: 0; }
+
+    .legend { font-size: 13px; margin-bottom: 6px; }
+    .legend span { margin-right: 16px; }
+
+    canvas {
+      width: 100%;
+      height: 320px;
+      border: 1px solid #ccc;
+      display: block;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 8px;
+      font-size: 14px;
+    }
+
+    th,
+    td {
+      border: 1px solid #bbb;
+      padding: 6px 8px;
+      text-align: left;
+    }
+
+    th { background: #f0f0f0; }
+  </style>
+</head>
+
+<body>
+  <h1>Visualisasi Running Time Binary Search</h1>
+  <p>Perbandingan Iteratif vs Rekursif (Template Visual Statis)</p>
+
+  <h2>Grafik Running Time (ns)</h2>
+  <div class="legend">
+    <span style="color:#1d4ed8;"><b>&#9632; Iteratif (ns)</b></span>
+    <span style="color:#dc2626;"><b>&#9632; Rekursif (ns)</b></span>
+  </div>
+  <canvas id="grafik"></canvas>
+
+  <h2>Tabel Perbandingan</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Input Size (n)</th>
+        <th>Skenario</th>
+        <th>Iteratif (ns)</th>
+        <th>Rekursif (ns)</th>
+      </tr>
+    </thead>
+    <tbody id="tabelData"></tbody>
+  </table>
+
+  <script>
+    // Data visualisasi (nanti bisa diisi dari output CMD)
+    const dataVisual = [
+      { n: 10,    scenario: "Worst-Case O(log n)", iterTimeNs: 150, recTimeNs: 550 },
+      { n: 50,    scenario: "Worst-Case O(log n)", iterTimeNs: 180, recTimeNs: 850 },
+      { n: 100,   scenario: "Worst-Case O(log n)", iterTimeNs: 230, recTimeNs: 980 },
+      { n: 265,   scenario: "Worst-Case O(log n)", iterTimeNs: 290, recTimeNs: 1400 },
+      { n: 1000,  scenario: "Worst-Case O(log n)", iterTimeNs: 340, recTimeNs: 1850 },
+      { n: 5000,  scenario: "Worst-Case O(log n)", iterTimeNs: 450, recTimeNs: 2200 },
+      { n: 10000, scenario: "Worst-Case O(log n)", iterTimeNs: 510, recTimeNs: 2450 },
+      { n: 50000, scenario: "Worst-Case O(log n)", iterTimeNs: 560, recTimeNs: 2800 }
+    ];
+
+    // Isi tabel
+    const tbody = document.getElementById("tabelData");
+    let isiTabel = "";
+    for (let i = 0; i < dataVisual.length; i++) {
+      const r = dataVisual[i];
+      isiTabel +=
+        "<tr>" +
+          "<td>" + r.n + "</td>" +
+          "<td>" + r.scenario + "</td>" +
+          "<td>" + r.iterTimeNs.toFixed(2) + "</td>" +
+          "<td>" + r.recTimeNs.toFixed(2) + "</td>" +
+        "</tr>";
+    }
+    tbody.innerHTML = isiTabel;
+
+    // Gambar grafik manual di Canvas (tanpa library)
+    function gambarGrafik() {
+      const canvas = document.getElementById("grafik");
+      const w = canvas.clientWidth || 820;
+      const h = canvas.clientHeight || 320;
+      canvas.width = w;
+      canvas.height = h;
+
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, w, h);
+
+      const kiri = 64, kanan = 24, atas = 24, bawah = 46;
+      const plotW = w - kiri - kanan;
+      const plotH = h - atas - bawah;
+
+      let maxVal = 1;
+      for (let i = 0; i < dataVisual.length; i++) {
+        if (dataVisual[i].iterTimeNs > maxVal) maxVal = dataVisual[i].iterTimeNs;
+        if (dataVisual[i].recTimeNs > maxVal) maxVal = dataVisual[i].recTimeNs;
+      }
+      const maxY = maxVal * 1.15;
+
+      function posX(i) {
+        return kiri + (i / (dataVisual.length - 1)) * plotW;
+      }
+      function posY(val) {
+        return atas + plotH - (val / maxY) * plotH;
+      }
+
+      // Garis bantu Y
+      ctx.font = "12px Arial";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      for (let s = 0; s <= 5; s++) {
+        const val = (maxY / 5) * s;
+        const y = posY(val);
+        ctx.strokeStyle = "#e5e5e5";
+        ctx.beginPath();
+        ctx.moveTo(kiri, y);
+        ctx.lineTo(w - kanan, y);
+        ctx.stroke();
+
+        ctx.fillStyle = "#444";
+        ctx.fillText(val.toFixed(0), kiri - 8, y);
+      }
+
+      // Sumbu X dan Y
+      ctx.strokeStyle = "#333";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(kiri, atas);
+      ctx.lineTo(kiri, h - bawah);
+      ctx.lineTo(w - kanan, h - bawah);
+      ctx.stroke();
+
+      // Label X
+      ctx.fillStyle = "#222";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      for (let i = 0; i < dataVisual.length; i++) {
+        ctx.fillText(String(dataVisual[i].n), posX(i), h - bawah + 8);
+      }
+      ctx.font = "bold 12px Arial";
+      ctx.fillText("Ukuran Input (n)", kiri + plotW / 2, h - 18);
+
+      function tarikGaris(key, warna) {
+        ctx.strokeStyle = warna;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i < dataVisual.length; i++) {
+          const x = posX(i);
+          const y = posY(dataVisual[i][key]);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        for (let i = 0; i < dataVisual.length; i++) {
+          ctx.fillStyle = warna;
+          ctx.beginPath();
+          ctx.arc(posX(i), posY(dataVisual[i][key]), 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      tarikGaris("iterTimeNs", "#1d4ed8");
+      tarikGaris("recTimeNs", "#dc2626");
+    }
+
+    gambarGrafik();
+    window.addEventListener("resize", gambarGrafik);
+  </script>
+</body>
+
+</html>
