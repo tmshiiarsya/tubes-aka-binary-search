@@ -3,7 +3,7 @@
 
 <head>
   <meta charset="UTF-8" />
-  <title>Prototipe Binary Search (Iteratif vs Rekursif)</title>
+  <title>Binary Search (Iteratif vs Rekursif)</title>
   <!-- Library Chart.js untuk menggambar grafik -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
@@ -45,51 +45,153 @@
       background: #f2f2f2;
     }
 
+    .hint {
+      font-size: 13px;
+      color: #555;
+      margin-top: 6px;
+    }
+
     .error {
       color: red;
+    }
+
+    /* Satu kotak gabungan: input ketik + dropdown negara */
+    .combobox {
+      position: relative;
+      display: inline-block;
+      width: 280px;
+      margin: 4px 4px 4px 0;
+      vertical-align: middle;
+    }
+
+    .combobox input {
+      width: 100%;
+      box-sizing: border-box;
+      margin: 0;
+      padding: 6px 28px 6px 10px;
+    }
+
+    .combobox-arrow {
+      position: absolute;
+      right: 1px;
+      top: 1px;
+      bottom: 1px;
+      width: 26px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      margin: 0;
+      padding: 0;
+      color: #555;
+      font-size: 12px;
+    }
+
+    .combobox-list {
+      display: none;
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      max-height: 220px;
+      overflow-y: auto;
+      background: #fff;
+      border: 1px solid #aaa;
+      border-top: none;
+      z-index: 100;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+    }
+
+    .combobox-list.open {
+      display: block;
+    }
+
+    .combobox-item {
+      padding: 6px 10px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .combobox-item:hover {
+      background: #e8f0fe;
+    }
+
+    .combobox-empty {
+      padding: 6px 10px;
+      font-size: 13px;
+      color: #777;
     }
   </style>
 </head>
 
 <body>
-  <h1>Prototipe Tugas Besar AKA — Binary Search</h1>
+  <h1>Tugas Besar AKA — Binary Search</h1>
 
-  <!-- ==================== BAGIAN 1: PENCARIAN ==================== -->
+  <!-- ==================== BAGIAN 1: PENCARIAN & PILIHAN ALGORITMA / N ==================== -->
   <section>
-    <h2>1. Cari Negara (/api/search)</h2>
+    <h2>1. Cari Negara </h2>
 
-    <input type="text" id="input-negara" placeholder="Contoh: Indonesia" />
+    <div>
+      <div class="combobox" id="combobox-negara">
+        <input type="text" id="input-negara" placeholder="Ketik atau pilih negara..." autocomplete="off"
+          onfocus="bukaDropdownNegara()" oninput="filterDropdownNegara()"
+          onkeydown="if(event.key==='Enter'){tutupDropdownNegara();cariNegara();}" />
+        <button type="button" class="combobox-arrow" title="Buka daftar negara"
+          onclick="toggleDropdownNegara()">&#9662;</button>
+        <div id="dropdown-negara" class="combobox-list"></div>
+      </div>
 
-    <select id="pilih-algo-cari">
-      <option value="both">Keduanya (Iteratif & Rekursif)</option>
-      <option value="iterative">Iteratif saja</option>
-      <option value="recursive">Rekursif saja</option>
-    </select>
+      <select id="pilih-algo">
+        <option value="both">Keduanya (Iteratif &amp; Rekursif)</option>
+        <option value="iterative">Iteratif saja</option>
+        <option value="recursive">Rekursif saja</option>
+      </select>
 
-    <button onclick="cariNegara()">Cari</button>
+      <select id="pilih-n" onchange="cekOpsiN()">
+        <optgroup label="Grup 1 — Data Asli (&le; 265)">
+          <option value="10">n = 10</option>
+          <option value="50">n = 50</option>
+          <option value="100">n = 100</option>
+          <option value="265" selected>n = 265 (maksimal dataset asli)</option>
+        </optgroup>
+        <optgroup label="Grup 2 — Data Sintetis (&gt; 265)">
+          <option value="1000">n = 1.000</option>
+          <option value="5000">n = 5.000</option>
+          <option value="10000">n = 10.000</option>
+          <option value="50000">n = 50.000</option>
+          <option value="100000">n = 100.000</option>
+        </optgroup>
+        <option value="custom">Custom...</option>
+      </select>
+
+      <input type="number" id="input-custom-n" placeholder="Masukkan n (1-100000)" min="1" max="100000"
+        onchange="muatDaftarNegara()" style="display: none;" />
+
+      <button onclick="cariNegara()">Cari</button>
+    </div>
+
+    <p id="hint-n" class="hint">
+      Menggunakan seluruh 265 data asli World Bank (pilih dari dropdown atau ketik langsung).
+    </p>
 
     <!-- Tempat menampilkan hasil pencarian -->
     <div id="hasil-cari" style="margin-top: 12px;"></div>
   </section>
 
-  <!-- ==================== BAGIAN 2: BENCHMARK ==================== -->
+  <!-- ==================== BAGIAN 2: BENCHMARK & GRAFIK ==================== -->
   <section>
-    <h2>2. Benchmark & Grafik (/api/benchmark)</h2>
-
-    <select id="pilih-algo-bench">
-      <option value="both">Keduanya (Iteratif vs Rekursif)</option>
-      <option value="iterative">Iteratif saja</option>
-      <option value="recursive">Rekursif saja</option>
-    </select>
+    <h2>2. Benchmark &amp; Grafik </h2>
 
     <select id="pilih-skenario">
       <option value="worst">Worst-Case O(log n)</option>
       <option value="best">Best-Case O(1)</option>
     </select>
 
-    <input type="number" id="input-custom-n" placeholder="Ukuran n kustom (opsional)" min="1" max="100000" />
-
     <button onclick="jalankanBenchmark()">Jalankan Benchmark</button>
+
+    <p class="hint">
+      Benchmark otomatis mengikuti pilihan algoritma di bagian atas dan menguji ukuran default (10 s.d. 50.000) beserta
+      nilai <code>n</code> tambahan jika memilih 100.000 / Custom.
+    </p>
 
     <!-- Status loading / error -->
     <p id="status-bench"></p>
@@ -103,7 +205,6 @@
         <tr>
           <th>Ukuran Input (n)</th>
           <th>Skenario</th>
-          <th>Langkah</th>
           <th>Iteratif (ns)</th>
           <th>Rekursif (ns)</th>
         </tr>
@@ -115,11 +216,137 @@
   <!-- ==================== JAVASCRIPT (PENGHUBUNG KE GO) ==================== -->
   <script>
     let chart = null; // Menyimpan grafik agar bisa di-reset saat benchmark ulang
+    let daftarNegara = []; // Daftar negara dari /api/countries sesuai ukuran n
+
+    function ambilNilaiN() {
+      const selectN = document.getElementById("pilih-n").value;
+      if (selectN === "custom") {
+        return document.getElementById("input-custom-n").value.trim();
+      }
+      return selectN;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/"/g, "&quot;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function renderDropdownNegara(keyword = "") {
+      const listEl = document.getElementById("dropdown-negara");
+      const q = keyword.trim().toLowerCase();
+
+      if (daftarNegara.length === 0) {
+        listEl.innerHTML = '<div class="combobox-empty">Daftar negara belum termuat (pastikan server Go sudah di-restart).</div>';
+        return;
+      }
+
+      const cocok = q === ""
+        ? daftarNegara
+        : daftarNegara.filter((n) => n.toLowerCase().includes(q));
+
+      if (cocok.length === 0) {
+        listEl.innerHTML = '<div class="combobox-empty">Tidak ada negara yang cocok.</div>';
+        return;
+      }
+
+      listEl.innerHTML = cocok
+        .map((name) => `<div class="combobox-item" data-val="${escapeHtml(name)}">${escapeHtml(name)}</div>`)
+        .join("");
+
+      listEl.querySelectorAll(".combobox-item").forEach((item) => {
+        item.addEventListener("mousedown", (e) => {
+          e.preventDefault();
+          document.getElementById("input-negara").value = item.dataset.val;
+          tutupDropdownNegara();
+        });
+      });
+    }
+
+    function bukaDropdownNegara() {
+      renderDropdownNegara(document.getElementById("input-negara").value);
+      document.getElementById("dropdown-negara").classList.add("open");
+    }
+
+    function tutupDropdownNegara() {
+      document.getElementById("dropdown-negara").classList.remove("open");
+    }
+
+    function toggleDropdownNegara() {
+      const listEl = document.getElementById("dropdown-negara");
+      if (listEl.classList.contains("open")) {
+        tutupDropdownNegara();
+      } else {
+        renderDropdownNegara("");
+        listEl.classList.add("open");
+        document.getElementById("input-negara").focus();
+      }
+    }
+
+    function filterDropdownNegara() {
+      renderDropdownNegara(document.getElementById("input-negara").value);
+      document.getElementById("dropdown-negara").classList.add("open");
+    }
+
+    document.addEventListener("click", (e) => {
+      const box = document.getElementById("combobox-negara");
+      if (box && !box.contains(e.target)) {
+        tutupDropdownNegara();
+      }
+    });
+
+    async function muatDaftarNegara() {
+      const nVal = ambilNilaiN();
+      const inputEl = document.getElementById("input-negara");
+      const queryN = (nVal !== "" && Number(nVal) >= 1 && Number(nVal) <= 100000) ? nVal : "265";
+
+      try {
+        const res = await fetch(`/api/countries?n=${encodeURIComponent(queryN)}`);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        daftarNegara = await res.json();
+        inputEl.placeholder = `Ketik atau pilih negara (${daftarNegara.length} tersedia)...`;
+        renderDropdownNegara(inputEl.value);
+      } catch (err) {
+        daftarNegara = [];
+        inputEl.placeholder = "Gagal memuat negara (restart go run .)";
+      }
+    }
+
+    function cekOpsiN() {
+      const selectN = document.getElementById("pilih-n").value;
+      const inputCustom = document.getElementById("input-custom-n");
+      const hint = document.getElementById("hint-n");
+
+      if (selectN === "custom") {
+        inputCustom.style.display = "inline-block";
+        inputCustom.focus();
+        hint.textContent = "Masukkan ukuran n kustom antara 1 sampai 100.000 (untuk n > 265 nama memakai akhiran _0001).";
+        return;
+      }
+
+      inputCustom.style.display = "none";
+      const nVal = Number(selectN);
+      if (nVal === 265) {
+        hint.textContent = "Menggunakan seluruh 265 data asli World Bank (pilih dari dropdown atau ketik langsung).";
+      } else if (nVal < 265) {
+        hint.textContent = `Menggunakan ${nVal} negara pertama secara alfabetis (daftar dropdown otomatis diperbarui).`;
+      } else {
+        hint.textContent = `Menggunakan ${nVal.toLocaleString("id-ID")} data sintetis (daftar dropdown otomatis memakai akhiran _0001).`;
+      }
+
+      muatDaftarNegara();
+    }
+
+    // Muat daftar negara saat halaman pertama dibuka
+    window.addEventListener("DOMContentLoaded", muatDaftarNegara);
 
     // FUNGSI 1: Panggil /api/search lalu tampilkan hasilnya
     async function cariNegara() {
       const target = document.getElementById("input-negara").value.trim();
-      const algo = document.getElementById("pilih-algo-cari").value;
+      const algo = document.getElementById("pilih-algo").value;
+      const nVal = ambilNilaiN();
       const box = document.getElementById("hasil-cari");
 
       if (target === "") {
@@ -127,10 +354,15 @@
         return;
       }
 
+      if (nVal === "" || Number(nVal) < 1 || Number(nVal) > 100000) {
+        box.innerHTML = '<p class="error">Ukuran n harus antara 1 sampai 100.000.</p>';
+        return;
+      }
+
       box.innerHTML = "Mencari...";
 
-      // Kirim request ke server Go
-      const url = `/api/search?target=${encodeURIComponent(target)}&algo=${algo}`;
+      // Kirim request ke server Go lengkap dengan pilihan algo dan n
+      const url = `/api/search?target=${encodeURIComponent(target)}&algo=${algo}&n=${encodeURIComponent(nVal)}`;
       const res = await fetch(url);
       const data = await res.json();
 
@@ -140,13 +372,13 @@
       }
 
       if (!data.found) {
-        box.innerHTML = `<p>Negara <b>${target}</b> tidak ditemukan.</p>`;
+        box.innerHTML = `<p>Negara <b>${target}</b> tidak ditemukan pada dataset berukuran <b>n = ${data.inputSize.toLocaleString("id-ID")}</b>.</p>`;
         return;
       }
 
       // Tampilkan hasil jika ditemukan
       box.innerHTML = `
-        <p><b>Ditemukan:</b> ${data.country.name} (${data.country.code}) — Indeks ke-${data.index}</p>
+        <p><b>Ditemukan:</b> ${data.country.name} (${data.country.code}) — Indeks ke-${data.index} (dari n = ${data.inputSize.toLocaleString("id-ID")})</p>
         <p><b>Algoritma:</b> ${data.algorithm}</p>
         <p><b>Waktu Iteratif:</b> ${data.iterTimeNs.toFixed(2)} ns | <b>Waktu Rekursif:</b> ${data.recTimeNs.toFixed(2)} ns</p>
         <p><b>Populasi 2024:</b> ${data.country.populations["2024"].toLocaleString("id-ID")}</p>
@@ -155,19 +387,27 @@
 
     // FUNGSI 2: Panggil /api/benchmark lalu isi tabel & gambar grafik
     async function jalankanBenchmark() {
-      const algo = document.getElementById("pilih-algo-bench").value;
+      const algo = document.getElementById("pilih-algo").value;
       const scenario = document.getElementById("pilih-skenario").value;
-      const customN = document.getElementById("input-custom-n").value.trim();
+      const nVal = ambilNilaiN();
       const status = document.getElementById("status-bench");
       const tbody = document.getElementById("tabel-bench");
+
+      if (document.getElementById("pilih-n").value === "custom") {
+        if (nVal === "" || Number(nVal) < 1 || Number(nVal) > 100000) {
+          status.className = "error";
+          status.textContent = "Ukuran n kustom harus antara 1 sampai 100.000.";
+          return;
+        }
+      }
 
       status.className = "";
       status.textContent = "Sedang menjalankan benchmark...";
 
-      // Susun URL request ke server Go
+      // Susun URL request ke server Go (jika n dari atas belum ada di default, otomatis ikut diuji tanpa duplikat)
       let url = `/api/benchmark?scenario=${scenario}&algo=${algo}`;
-      if (customN !== "") {
-        url += `&customN=${customN}`;
+      if (nVal !== "") {
+        url += `&customN=${encodeURIComponent(nVal)}`;
       }
 
       const res = await fetch(url);
@@ -186,9 +426,8 @@
       for (const row of rows) {
         tbody.innerHTML += `
           <tr>
-            <td>${row.n}</td>
+            <td>${row.n.toLocaleString("id-ID")}</td>
             <td>${row.scenario}</td>
-            <td>${row.steps ?? "-"}</td>
             <td>${row.iterTimeNs.toFixed(2)}</td>
             <td>${row.recTimeNs.toFixed(2)}</td>
           </tr>

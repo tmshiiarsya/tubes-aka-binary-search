@@ -24,6 +24,7 @@ var embeddedCSV []byte
 // penambahan algorithm buat biar bisa milih mau gunain iteratif atau rekursif
 type SearchResponse struct {
 	Algorithm  string      `json:"algorithm"`
+	InputSize  int         `json:"inputSize"`
 	Found      bool        `json:"found"`
 	Index      int         `json:"index"`
 	Country    CountryData `json:"country"`
@@ -54,6 +55,28 @@ func parseAlgorithm(raw string) (string, bool) {
 	}
 }
 
+// insertionSortInts mengurutkan daftar ukuran input n secara manual (tanpa library sort)
+func insertionSortInts(arr []int) {
+	for i := 1; i < len(arr); i++ {
+		key := arr[i]
+		j := i - 1
+		for j >= 0 && arr[j] > key {
+			arr[j+1] = arr[j]
+			j--
+		}
+		arr[j+1] = key
+	}
+}
+
+func containsInt(arr []int, target int) bool {
+	for i := 0; i < len(arr); i++ {
+		if arr[i] == target {
+			return true
+		}
+	}
+	return false
+}
+
 func main() {
 	baseData, err := LoadDatasetFromBytes(embeddedCSV)
 	if err != nil {
@@ -76,6 +99,36 @@ func main() {
 		w.Write(embeddedIndexHTML)
 	})
 
+	// 1b. Daftar Negara sesuai ukuran n (untuk dropdown & autocomplete di frontend)
+	http.HandleFunc("/api/countries", func(w http.ResponseWriter, r *http.Request) {
+		nVal := len(baseData)
+		nParam := strings.TrimSpace(r.URL.Query().Get("n"))
+		if nParam != "" {
+			if parsed, err := strconv.Atoi(nParam); err == nil && parsed >= 1 && parsed <= 100000 {
+				nVal = parsed
+			}
+		}
+
+		var names []string
+		if nVal <= len(baseData) {
+			names = make([]string, nVal)
+			for i := 0; i < nVal; i++ {
+				names[i] = baseData[i].Name
+			}
+		} else {
+			multiplier := (nVal / len(baseData)) + 1
+			for i, item := range baseData {
+				if i*multiplier >= nVal {
+					break
+				}
+				names = append(names, fmt.Sprintf("%s_0001", item.Name))
+			}
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(names)
+	})
+
 	// 2. Jalur Pencarian 1 Negara (dipanggil saat user klik tombol Cari di web)
 	http.HandleFunc("/api/search", func(w http.ResponseWriter, r *http.Request) {
 		target := r.URL.Query().Get("target")
@@ -89,6 +142,22 @@ func main() {
 			return
 		}
 
+		// Baca ukuran input n dari dropdown atas (default 265 = seluruh dataset asli)
+		searchData := baseData
+		nParam := strings.TrimSpace(r.URL.Query().Get("n"))
+		if nParam != "" {
+			nVal, err := strconv.Atoi(nParam)
+			if err != nil || nVal < 1 || nVal > 100000 {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusBadRequest)
+				json.NewEncoder(w).Encode(map[string]string{
+					"error": "Ukuran input n harus berupa angka bulat antara 1 sampai 100000",
+				})
+				return
+			}
+			searchData = GenerateInputSize(baseData, nVal)
+		}
+
 		const repeat = 10000 // Diulang 10.000x agar rata-rata waktunya akurat
 		idx := -1
 		idxRec := -1
@@ -98,7 +167,7 @@ func main() {
 		if algo == "recursive" || algo == "both" {
 			startRec := time.Now()
 			for i := 0; i < repeat; i++ {
-				idxRec = BinarySearchRecursive(baseData, target, 0, len(baseData)-1)
+				idxRec = BinarySearchRecursive(searchData, target, 0, len(searchData)-1)
 			}
 			avgRec = float64(time.Since(startRec).Nanoseconds()) / float64(repeat)
 			idx = idxRec
@@ -107,7 +176,7 @@ func main() {
 		if algo == "iterative" || algo == "both" {
 			startIter := time.Now()
 			for i := 0; i < repeat; i++ {
-				idxIter = BinarySearchIterative(baseData, target)
+				idxIter = BinarySearchIterative(searchData, target)
 			}
 			avgIter = float64(time.Since(startIter).Nanoseconds()) / float64(repeat)
 			idx = idxIter
@@ -120,6 +189,7 @@ func main() {
 
 		resp := SearchResponse{
 			Algorithm:  algo,
+			InputSize:  len(searchData),
 			Found:      idx != -1,
 			Index:      idx,
 			RecTimeNs:  avgRec,
@@ -127,7 +197,7 @@ func main() {
 			Years:      Years,
 		}
 		if idx != -1 {
-			resp.Country = baseData[idx]
+			resp.Country = searchData[idx]
 		}
 
 		w.Header().Set("Content-Type", "application/json")
@@ -149,8 +219,9 @@ func main() {
 		}
 
 		sizes := []int{10, 50, 100, 265, 1000, 5000, 10000, 50000}
-		if customN > 0 {
+		if customN >= 1 && customN <= 100000 && !containsInt(sizes, customN) {
 			sizes = append(sizes, customN)
+			insertionSortInts(sizes)
 		}
 
 		const repeat = 10000
