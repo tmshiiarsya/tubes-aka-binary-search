@@ -126,9 +126,9 @@
 <body>
   <h1>Tugas Besar AKA — Binary Search</h1>
 
-  <!-- ==================== BAGIAN 1: PENCARIAN & PILIHAN ALGORITMA / N ==================== -->
+  <!-- ==================== BAGIAN 1: PENCARIAN NEGARA ==================== -->
   <section>
-    <h2>1. Cari Negara </h2>
+    <h2>1. Cari Negara</h2>
 
     <div>
       <div class="combobox" id="combobox-negara">
@@ -140,37 +140,17 @@
         <div id="dropdown-negara" class="combobox-list"></div>
       </div>
 
-      <select id="pilih-algo">
+      <select id="pilih-algo-cari">
         <option value="both">Keduanya (Iteratif &amp; Rekursif)</option>
         <option value="iterative">Iteratif saja</option>
         <option value="recursive">Rekursif saja</option>
       </select>
 
-      <select id="pilih-n" onchange="cekOpsiN()">
-        <optgroup label="Grup 1 — Data Asli (&le; 265)">
-          <option value="10">n = 10</option>
-          <option value="50">n = 50</option>
-          <option value="100">n = 100</option>
-          <option value="265" selected>n = 265 (maksimal dataset asli)</option>
-        </optgroup>
-        <optgroup label="Grup 2 — Data Sintetis (&gt; 265)">
-          <option value="1000">n = 1.000</option>
-          <option value="5000">n = 5.000</option>
-          <option value="10000">n = 10.000</option>
-          <option value="50000">n = 50.000</option>
-          <option value="100000">n = 100.000</option>
-        </optgroup>
-        <option value="custom">Custom...</option>
-      </select>
-
-      <input type="number" id="input-custom-n" placeholder="Masukkan n (1-100000)" min="1" max="100000"
-        onchange="muatDaftarNegara()" style="display: none;" />
-
       <button onclick="cariNegara()">Cari</button>
     </div>
 
-    <p id="hint-n" class="hint">
-      Menggunakan seluruh 265 data asli World Bank (pilih dari dropdown atau ketik langsung).
+    <p class="hint">
+      Pilih dari dropdown atau ketik langsung nama negara (265 data asli World Bank).
     </p>
 
     <!-- Tempat menampilkan hasil pencarian -->
@@ -179,18 +159,27 @@
 
   <!-- ==================== BAGIAN 2: BENCHMARK & GRAFIK ==================== -->
   <section>
-    <h2>2. Benchmark &amp; Grafik </h2>
+    <h2>2. Benchmark &amp; Grafik</h2>
 
-    <select id="pilih-skenario">
-      <option value="worst">Worst-Case O(log n)</option>
-      <option value="best">Best-Case O(1)</option>
-    </select>
+    <div>
+      <select id="pilih-algo-bench">
+        <option value="both">Keduanya (Iteratif vs Rekursif)</option>
+        <option value="iterative">Iteratif saja</option>
+        <option value="recursive">Rekursif saja</option>
+      </select>
 
-    <button onclick="jalankanBenchmark()">Jalankan Benchmark</button>
+      <select id="pilih-skenario">
+        <option value="worst">Worst-Case O(log n)</option>
+        <option value="best">Best-Case O(1)</option>
+      </select>
+
+      <input type="number" id="input-custom-n" placeholder="Ukuran n kustom (opsional, 1-100000)" min="1" max="100000" />
+
+      <button onclick="jalankanBenchmark()">Jalankan Benchmark</button>
+    </div>
 
     <p class="hint">
-      Benchmark otomatis mengikuti pilihan algoritma di bagian atas dan menguji ukuran default (10 s.d. 50.000) beserta
-      nilai <code>n</code> tambahan jika memilih 100.000 / Custom.
+      Ukuran default: 10, 50, 100, 265, 1.000, 5.000, 10.000, 50.000. Jika diisi <code>n</code> kustom, otomatis ditambahkan terurut ke tabel &amp; grafik.
     </p>
 
     <!-- Status loading / error -->
@@ -216,15 +205,7 @@
   <!-- ==================== JAVASCRIPT (PENGHUBUNG KE GO) ==================== -->
   <script>
     let chart = null; // Menyimpan grafik agar bisa di-reset saat benchmark ulang
-    let daftarNegara = []; // Daftar negara dari /api/countries sesuai ukuran n
-
-    function ambilNilaiN() {
-      const selectN = document.getElementById("pilih-n").value;
-      if (selectN === "custom") {
-        return document.getElementById("input-custom-n").value.trim();
-      }
-      return selectN;
-    }
+    let daftarNegara = []; // 265 negara asli dari /api/countries
 
     function escapeHtml(str) {
       return String(str)
@@ -298,12 +279,9 @@
     });
 
     async function muatDaftarNegara() {
-      const nVal = ambilNilaiN();
       const inputEl = document.getElementById("input-negara");
-      const queryN = (nVal !== "" && Number(nVal) >= 1 && Number(nVal) <= 100000) ? nVal : "265";
-
       try {
-        const res = await fetch(`/api/countries?n=${encodeURIComponent(queryN)}`);
+        const res = await fetch("/api/countries");
         if (!res.ok) throw new Error("HTTP " + res.status);
         daftarNegara = await res.json();
         inputEl.placeholder = `Ketik atau pilih negara (${daftarNegara.length} tersedia)...`;
@@ -314,39 +292,13 @@
       }
     }
 
-    function cekOpsiN() {
-      const selectN = document.getElementById("pilih-n").value;
-      const inputCustom = document.getElementById("input-custom-n");
-      const hint = document.getElementById("hint-n");
-
-      if (selectN === "custom") {
-        inputCustom.style.display = "inline-block";
-        inputCustom.focus();
-        hint.textContent = "Masukkan ukuran n kustom antara 1 sampai 100.000 (untuk n > 265 nama memakai akhiran _0001).";
-        return;
-      }
-
-      inputCustom.style.display = "none";
-      const nVal = Number(selectN);
-      if (nVal === 265) {
-        hint.textContent = "Menggunakan seluruh 265 data asli World Bank (pilih dari dropdown atau ketik langsung).";
-      } else if (nVal < 265) {
-        hint.textContent = `Menggunakan ${nVal} negara pertama secara alfabetis (daftar dropdown otomatis diperbarui).`;
-      } else {
-        hint.textContent = `Menggunakan ${nVal.toLocaleString("id-ID")} data sintetis (daftar dropdown otomatis memakai akhiran _0001).`;
-      }
-
-      muatDaftarNegara();
-    }
-
-    // Muat daftar negara saat halaman pertama dibuka
+    // Muat daftar 265 negara saat halaman pertama dibuka
     window.addEventListener("DOMContentLoaded", muatDaftarNegara);
 
     // FUNGSI 1: Panggil /api/search lalu tampilkan hasilnya
     async function cariNegara() {
       const target = document.getElementById("input-negara").value.trim();
-      const algo = document.getElementById("pilih-algo").value;
-      const nVal = ambilNilaiN();
+      const algo = document.getElementById("pilih-algo-cari").value;
       const box = document.getElementById("hasil-cari");
 
       if (target === "") {
@@ -354,15 +306,10 @@
         return;
       }
 
-      if (nVal === "" || Number(nVal) < 1 || Number(nVal) > 100000) {
-        box.innerHTML = '<p class="error">Ukuran n harus antara 1 sampai 100.000.</p>';
-        return;
-      }
-
       box.innerHTML = "Mencari...";
 
-      // Kirim request ke server Go lengkap dengan pilihan algo dan n
-      const url = `/api/search?target=${encodeURIComponent(target)}&algo=${algo}&n=${encodeURIComponent(nVal)}`;
+      // Kirim request ke server Go (mencari pada 265 data asli)
+      const url = `/api/search?target=${encodeURIComponent(target)}&algo=${algo}`;
       const res = await fetch(url);
       const data = await res.json();
 
@@ -372,13 +319,13 @@
       }
 
       if (!data.found) {
-        box.innerHTML = `<p>Negara <b>${target}</b> tidak ditemukan pada dataset berukuran <b>n = ${data.inputSize.toLocaleString("id-ID")}</b>.</p>`;
+        box.innerHTML = `<p>Negara <b>${escapeHtml(target)}</b> tidak ditemukan.</p>`;
         return;
       }
 
       // Tampilkan hasil jika ditemukan
       box.innerHTML = `
-        <p><b>Ditemukan:</b> ${data.country.name} (${data.country.code}) — Indeks ke-${data.index} (dari n = ${data.inputSize.toLocaleString("id-ID")})</p>
+        <p><b>Ditemukan:</b> ${escapeHtml(data.country.name)} (${escapeHtml(data.country.code)}) — Indeks ke-${data.index}</p>
         <p><b>Algoritma:</b> ${data.algorithm}</p>
         <p><b>Waktu Iteratif:</b> ${data.iterTimeNs.toFixed(2)} ns | <b>Waktu Rekursif:</b> ${data.recTimeNs.toFixed(2)} ns</p>
         <p><b>Populasi 2024:</b> ${data.country.populations["2024"].toLocaleString("id-ID")}</p>
@@ -387,16 +334,17 @@
 
     // FUNGSI 2: Panggil /api/benchmark lalu isi tabel & gambar grafik
     async function jalankanBenchmark() {
-      const algo = document.getElementById("pilih-algo").value;
+      const algo = document.getElementById("pilih-algo-bench").value;
       const scenario = document.getElementById("pilih-skenario").value;
-      const nVal = ambilNilaiN();
+      const customN = document.getElementById("input-custom-n").value.trim();
       const status = document.getElementById("status-bench");
       const tbody = document.getElementById("tabel-bench");
 
-      if (document.getElementById("pilih-n").value === "custom") {
-        if (nVal === "" || Number(nVal) < 1 || Number(nVal) > 100000) {
+      if (customN !== "") {
+        const nNum = Number(customN);
+        if (!Number.isInteger(nNum) || nNum < 1 || nNum > 100000) {
           status.className = "error";
-          status.textContent = "Ukuran n kustom harus antara 1 sampai 100.000.";
+          status.textContent = "Ukuran n kustom harus bilangan bulat antara 1 sampai 100.000.";
           return;
         }
       }
@@ -404,10 +352,10 @@
       status.className = "";
       status.textContent = "Sedang menjalankan benchmark...";
 
-      // Susun URL request ke server Go (jika n dari atas belum ada di default, otomatis ikut diuji tanpa duplikat)
+      // Susun URL request ke server Go
       let url = `/api/benchmark?scenario=${scenario}&algo=${algo}`;
-      if (nVal !== "") {
-        url += `&customN=${encodeURIComponent(nVal)}`;
+      if (customN !== "") {
+        url += `&customN=${encodeURIComponent(customN)}`;
       }
 
       const res = await fetch(url);
